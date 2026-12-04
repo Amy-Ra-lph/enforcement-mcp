@@ -113,7 +113,7 @@ async def host_posture(
         else get_profile(scoring_profile)
     )
 
-    score, scored_findings = compute_score(
+    score, scored_findings, verdict = compute_score(
         profile,
         mode=mode,
         denial_count=denial_count,
@@ -135,6 +135,7 @@ async def host_posture(
         "fapolicyd": fapolicyd_info,
         "mls": mls_info,
         "posture_score": score,
+        "verdict": verdict,
         "scoring_profile": profile.name,
         "scoring_framework": profile.framework,
         "findings": findings,

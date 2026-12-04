@@ -53,7 +53,24 @@ def main() -> None:
     )
     check_parser.add_argument("target", nargs="?", help="Target RHEL host to check")
 
-    args = parser.parse_args()
+    # parse: parse CLI output into structured JSON
+    parse_parser = sub.add_parser(
+        "parse", help="Parse enforcement tool output into structured JSON",
+    )
+    parse_parser.add_argument(
+        "parser_name", nargs="?",
+        help="Parser to use (e.g. getenforce, aide-check, avc-denials)",
+    )
+
+    try:
+        args = parser.parse_args()
+    except SystemExit:
+        # Bare serve-style flags (e.g. `--transport stdio`) without the
+        # `serve` subcommand — re-parse under serve so the Containerfile
+        # CMD override doesn't need to know about subcommands.
+        import sys
+        args = serve_parser.parse_args(sys.argv[1:])
+        args.command = "serve"
 
     if args.command == "setup":
         from .cli import cmd_setup
@@ -61,6 +78,9 @@ def main() -> None:
     elif args.command == "check":
         from .cli import cmd_check
         cmd_check(args.target)
+    elif args.command == "parse":
+        from .parse_cmd import cmd_parse
+        cmd_parse(args.parser_name)
     else:
         _run_server(args)
 

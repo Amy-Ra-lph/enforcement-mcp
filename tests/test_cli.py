@@ -1,4 +1,6 @@
-"""Tests for CLI setup and check commands."""
+"""Tests for CLI setup, check, and arg-parsing commands."""
+
+import sys
 
 import pytest
 
@@ -58,3 +60,38 @@ class TestCmdSetup:
         output = capsys.readouterr().out
         assert "enforcement-mcp" in output
         assert "myhost.example.com" in output
+
+
+class TestArgParseFallback:
+    """Bare --transport (no 'serve' subcommand) must not crash."""
+
+    def test_bare_transport_flag_accepted(self, monkeypatch):
+        monkeypatch.setattr(sys, "argv", ["enforcement-mcp", "--transport", "stdio"])
+        import enforcement_mcp as em
+        from enforcement_mcp import main
+        # main() would start the server — we just need to verify parsing
+        # doesn't raise SystemExit(2). Patch _run_server to short-circuit.
+        called = {}
+        def fake_run(args):
+            called["transport"] = getattr(args, "transport", None)
+        monkeypatch.setattr(em, "_run_server", fake_run)
+        main()
+        assert called.get("transport") == "stdio"
+
+    def test_serve_subcommand_still_works(self, monkeypatch):
+        monkeypatch.setattr(sys, "argv", [
+            "enforcement-mcp", "serve", "--transport", "streamable-http",
+            "--host", "0.0.0.0", "--port", "8900",  # noqa: S104
+        ])
+        import enforcement_mcp as em
+        from enforcement_mcp import main
+        called = {}
+        def fake_run(args):
+            called["transport"] = args.transport
+            called["host"] = args.host
+            called["port"] = args.port
+        monkeypatch.setattr(em, "_run_server", fake_run)
+        main()
+        assert called == {
+            "transport": "streamable-http", "host": "0.0.0.0", "port": 8900,  # noqa: S104
+        }
