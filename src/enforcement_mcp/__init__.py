@@ -1,7 +1,9 @@
 """enforcement-mcp: SELinux, fapolicyd, and MLS policy intelligence for LLM agents."""
 
 import argparse
+import io
 import os
+import sys
 
 __version__ = "0.5.2"
 
@@ -62,15 +64,21 @@ def main() -> None:
         help="Parser to use (e.g. getenforce, aide-check, avc-denials)",
     )
 
+    _stderr = sys.stderr
     try:
+        sys.stderr = io.StringIO()
         args = parser.parse_args()
     except SystemExit:
         # Bare serve-style flags (e.g. `--transport stdio`) without the
         # `serve` subcommand — re-parse under serve so the Containerfile
         # CMD override doesn't need to know about subcommands.
-        import sys
+        # Restore stderr first: if the args are genuinely invalid, the
+        # serve parser's own error message must reach the user.
+        sys.stderr = _stderr
         args = serve_parser.parse_args(sys.argv[1:])
         args.command = "serve"
+    finally:
+        sys.stderr = _stderr
 
     if args.command == "setup":
         from .cli import cmd_setup

@@ -65,7 +65,7 @@ class TestCmdSetup:
 class TestArgParseFallback:
     """Bare --transport (no 'serve' subcommand) must not crash."""
 
-    def test_bare_transport_flag_accepted(self, monkeypatch):
+    def test_bare_transport_flag_accepted(self, monkeypatch, capsys):
         monkeypatch.setattr(sys, "argv", ["enforcement-mcp", "--transport", "stdio"])
         import enforcement_mcp as em
         from enforcement_mcp import main
@@ -77,11 +77,13 @@ class TestArgParseFallback:
         monkeypatch.setattr(em, "_run_server", fake_run)
         main()
         assert called.get("transport") == "stdio"
+        # The failed first parse must not leak its 'invalid choice' message.
+        assert "invalid choice" not in capsys.readouterr().err
 
     def test_serve_subcommand_still_works(self, monkeypatch):
         monkeypatch.setattr(sys, "argv", [
             "enforcement-mcp", "serve", "--transport", "streamable-http",
-            "--host", "0.0.0.0", "--port", "8900",  # noqa: S104
+            "--host", "0.0.0.0", "--port", "8900",
         ])
         import enforcement_mcp as em
         from enforcement_mcp import main
@@ -93,5 +95,19 @@ class TestArgParseFallback:
         monkeypatch.setattr(em, "_run_server", fake_run)
         main()
         assert called == {
-            "transport": "streamable-http", "host": "0.0.0.0", "port": 8900,  # noqa: S104
+            "transport": "streamable-http", "host": "0.0.0.0", "port": 8900,
         }
+
+
+class TestParseSubcommand:
+    """parse subcommand must resolve without import errors."""
+
+    def test_parse_no_args_prints_usage(self, capsys):
+        """parse with no parser_name prints available parsers and exits 1."""
+        from enforcement_mcp.parse_cmd import cmd_parse
+        with pytest.raises(SystemExit) as excinfo:
+            cmd_parse(None)
+        assert excinfo.value.code == 1
+        captured = capsys.readouterr()
+        assert "Available parsers" in captured.out
+        assert "getenforce" in captured.out
